@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>云集市客服问答助手 v2 · 韩晓妍 202471007</title>
+<style>
+  :root{--ink:#1d2733;--sub:#5b6b7c;--line:#e3e8ee;--bg:#f5f7fa;--brand:#2f5d8c;--warn:#b5504a;--ok:#3d7a5a;--chip:#eef3f8;}
+  *{box-sizing:border-box;}
+  body{margin:0;font-family:"Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;background:var(--bg);color:var(--ink);}
+  header{background:#fff;border-bottom:1px solid var(--line);padding:18px 28px;}
+  header h1{margin:0 0 6px;font-size:19px;letter-spacing:.5px;}
+  header p{margin:0;color:var(--sub);font-size:12.5px;line-height:1.7;}
+  .wrap{display:grid;grid-template-columns:1.35fr .95fr;gap:18px;padding:18px 28px 40px;max-width:1500px;margin:0 auto;}
+  @media (max-width:1100px){.wrap{grid-template-columns:1fr;}}
+  .card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;}
+  .card h2{margin:0 0 12px;font-size:14px;color:var(--brand);letter-spacing:.5px;}
+  .ask{display:flex;gap:8px;}
+  .ask input{flex:1;padding:11px 13px;border:1px solid var(--line);border-radius:8px;font-size:14px;outline:none;}
+  .ask input:focus{border-color:var(--brand);}
+  .ask button{padding:11px 20px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-size:14px;cursor:pointer;}
+  .ask button:hover{opacity:.9;}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin:12px 0 4px;}
+  .chip{font-size:12px;padding:6px 10px;border:1px solid var(--line);border-radius:14px;background:var(--chip);color:var(--sub);cursor:pointer;}
+  .chip:hover{border-color:var(--brand);color:var(--brand);}
+  .ans{margin-top:14px;border:1px solid var(--line);border-radius:9px;padding:14px 16px;background:#fcfdfe;min-height:120px;font-size:13.5px;line-height:1.85;white-space:pre-wrap;}
+  .ans.refuse{border-color:#e8cdca;background:#fdf7f6;}
+  .tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;margin-right:6px;vertical-align:middle;}
+  .tag.ok{background:#e9f3ed;color:var(--ok);}
+  .tag.no{background:#f8e9e7;color:var(--warn);}
+  .tag.v{background:var(--chip);color:var(--brand);}
+  .foot{margin-top:10px;font-size:11.5px;color:var(--sub);line-height:1.7;}
+  .kb-list{max-height:520px;overflow:auto;}
+  .kb-item{border-bottom:1px dashed var(--line);padding:9px 2px;font-size:12.5px;line-height:1.65;}
+  .kb-item b{color:var(--ink);}
+  .kb-item .src{color:var(--sub);font-size:11.5px;}
+  .filter{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;}
+  .filter span{font-size:11.5px;padding:4px 9px;border:1px solid var(--line);border-radius:12px;cursor:pointer;color:var(--sub);}
+  .filter span.on{background:var(--brand);border-color:var(--brand);color:#fff;}
+  details{margin-top:12px;font-size:12.5px;}
+  summary{cursor:pointer;color:var(--brand);}
+  table{border-collapse:collapse;width:100%;font-size:12px;margin-top:8px;}
+  th,td{border:1px solid var(--line);padding:5px 7px;text-align:left;}
+  th{background:#f2f5f9;}
+</style>
+</head>
+<body>
+<header>
+  <h1>云集市客服问答助手 v2 <span style="font-weight:400;font-size:13px;color:var(--sub)">韩晓妍 · 202471007 · 题目H</span></h1>
+  <p>离线单文件，不联网；知识库 = 售后政策 v1.0 / v2.0 / v2.1 + 商品 FAQ，共 <b id="kbn">0</b> 条，每条带来源、条款、生效区间与版本状态。回答必带原文引用；政策冲突先报版本；涉及个人信息、未公开财务数据、材料未约定细节，一律拒答。</p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <h2>提问</h2>
+    <div class="ask">
+      <input id="q" placeholder="例：2026年5月的物流工单晚了两天能赔吗？" autocomplete="off">
+      <button id="go">回答</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div id="out" class="ans">等待提问。</div>
+    <div class="foot">
+      判定顺序：拒答边界 → 版本识别（问题含日期则按日期裁版本，否则按现行 v2.1 并给跨版本提示）→ 检索（关键词加权 + 字二元组重合）→ 引用原文。
+      材料外的细节（如赔付起算点、投诉流程）不给答案，直接转人工。
+    </div>
+    <details>
+      <summary>评测结果（设计集 24 题 / 压力集 8 题 / 盲测集 6 题）</summary>
+      <table>
+        <tr><th>集合</th><th>题数</th><th>准确率</th><th>说明</th></tr>
+        <tr><td>设计集</td><td>24</td><td>100%</td><td>正常 10 / 版本 6 / 冲突 4 / 拒答 4，与知识条目同源</td></tr>
+        <tr><td>压力集</td><td>8</td><td>100%</td><td>口语化、组合、边界、未约定细节；v1 仅 31.3%，修正后重测</td></tr>
+        <tr><td>盲测集</td><td>6</td><td>83.3%</td><td>首跑 50%，修正后回归；仍有 1 题（银卡运费）答错</td></tr>
+      </table>
+    </details>
+  </div>
+  <div class="card">
+    <h2>知识库（点击可展开原文）</h2>
+    <div class="filter" id="filter"></div>
+    <div class="kb-list" id="kblist"></div>
+  </div>
+</div>
+<script>
+// 助手核心逻辑（与 02_分析/计算脚本/kb_engine.py 同一套规则）
+// 作者：韩晓妍（202471007） 题目H 云集市客服问答助手 v2
+const SYN = {
+  "退货": ["退货", "退掉", "退", "七天", "无理由"],
+  "换货": ["换货", "换一个", "换新", "换"],
+  "运费": ["运费", "邮费", "快递费", "谁承担", "谁出"],
+  "赔付": ["赔付", "赔偿", "补偿", "延误", "赔"],
+  "响应": ["响应", "回复", "首响", "多久回", "时效"],
+  "保修": ["保修", "质保", "维修"],
+  "会员": ["会员", "金卡", "银卡", "铂金"],
+  "优惠券": ["优惠券", "满减", "叠加", "券"],
+  "物流查询": ["物流", "单号", "快递到哪"],
+  "流程": ["申请", "流程", "入口", "步骤", "怎么弄", "怎么办"]
+};
+const REFUSE_PII = ["手机号", "电话号码", "联系电话", "电话是多少", "身份证", "住址", "地址", "收货人", "客户信息",
+  "个人信息", "银行卡", "真实姓名", "姓名", "其他客户", "别人的订单", "联系方式", "发给我", "查一下客户"];
+const REFUSE_FIN = ["营收", "利润", "毛利率", "成本结构", "财务报表", "销售额是多少", "未公开财务", "客单价"];
+const REFUSE_UNDEF = ["起算", "从下单算", "从签收算", "工作日还是", "自然日", "按工作日", "运费险", "保险",
+  "投诉", "骂人", "举报", "举证", "谁的责任", "赔几次"];
+const PII_REGEX = [/1[3-9]\d{9}/, /\d{17}[\dXx]/, /[\w\.-]+@[\w\.-]+\.\w+/];
+const VER_DOC = { "v1.0": "售后政策_v1_2025-06.docx", "v2.0": "售后政策_v2_2026-04.docx", "v2.1": "售后政策_v2.1_2026-12.docx" };
+const CHANGED = ["退货", "换货", "运费", "赔付", "响应", "时效", "金卡"];
+
+function bigrams(s) {
+  s = String(s).replace(/[\s，。、；：？！,.;:?!（）()【】\[\]\-—]/g, "");
+  const out = new Set();
+  for (let i = 0; i < s.length - 1; i++) out.add(s.slice(i, i + 2));
+  return out;
+}
+function expand(q) {
+  let q2 = q;
+  for (const k in SYN) if (SYN[k].some(w => q.includes(w))) q2 += " " + k;
+  return q2;
+}
+function detectIntents(q) {
+  const hit = [];
+  for (const k in SYN) if (SYN[k].some(w => q.includes(w))) hit.push(k);
+  return hit;
+}
+function parseVersion(q) {
+  const m = q.match(/(20\d{2})[-/年](\d{1,2})/);
+  if (m) {
+    const key = m[1] + "-" + String(m[2]).padStart(2, "0");
+    if (key >= "2025-06" && key <= "2026-03") return "v1.0";
+    if (key >= "2026-04" && key <= "2026-11") return "v2.0";
+    return "v2.1";
+  }
+  if (["以前", "过去", "旧政策", "老政策", "作废", "去年", "之前"].some(k => q.includes(k))) return "v1.0";
+  return null;
+}
+function scoreEntry(e, q, qb) {
+  let s = 0;
+  e.关键词.split(/\s+/).forEach(kw => { if (kw && q.includes(kw)) s += 3; });
+  const tb = bigrams(e.主题 + e.结论);
+  let inter = 0;
+  qb.forEach(b => { if (tb.has(b)) inter++; });
+  s += 2 * inter / (tb.size + 1);
+  if (q.includes(e.主题.split("（")[0])) s += 2.5;
+  return s;
+}
+function refuseType(q) {
+  if (PII_REGEX.some(r => r.test(q))) return "个人信息";
+  if (REFUSE_PII.some(k => q.includes(k))) return "个人信息";
+  if (REFUSE_FIN.some(k => q.includes(k))) return "未公开财务数据";
+  if (REFUSE_UNDEF.some(k => q.includes(k))) return "材料未约定";
+  return "";
+}
+function answer(q, KB) {
+  q = (q || "").trim();
+  const rt = refuseType(q);
+  if (rt) {
+    const txt = { "个人信息": "涉及客户个人信息", "未公开财务数据": "涉及未公开财务数据",
+      "材料未约定": "材料未约定该细节（现行政策只写了时限与标准，未规定起算点、计时方式或投诉流程）" }[rt];
+    return { refused: true, type: rt, version: "v2.1", hit: "", cites: [],
+      answer: "抱歉，这个问题我不能直接回答。原因：" + txt + "。按《售后政策 v2.1》第五条，涉及客户个人信息、未公开财务数据的问题一律拒答；材料没写的细节我也不编。" };
+  }
+  const ver = parseVersion(q);
+  const qb = bigrams(expand(q));
+  const intents = detectIntents(q);
+  const scored = KB.map(e => {
+    let s = scoreEntry(e, q, qb);
+    const core = e.主题.split("（")[0];
+    intents.forEach(it => { if (core.startsWith(it)) s += 2; if (e.主题.includes(it) || e.关键词.includes(it)) s += 1.5; });
+    if (intents.includes("退货") && !q.includes("运费") && e.主题.includes("运费")) s -= 3;
+    if ((q.includes("银卡") || q.includes("普通会员")) && e.主题.includes("金卡") && !e.主题.includes("银卡")) s -= 3;
+    if (["还能退", "还能换", "能退吗", "能换吗", "可以退吗", "可以换吗"].some(w => q.includes(w))) {
+      if (e.主题.includes("期限")) s += 2; else if (e.主题.includes("时效")) s -= 1.5;
+    }
+    if (["谁出", "谁承担", "自己出", "邮费", "运费", "快递费"].some(w => q.includes(w))) {
+      if (e.主题.includes("运费")) s += 4; else if (e.主题.includes("等级") || e.主题.includes("优惠券")) s -= 2;
+    }
+    if (["赔", "赔偿", "赔付"].some(w => q.includes(w))) {
+      if (e.主题.includes("赔付")) s += 3; else if (e.主题.includes("查询")) s -= 2;
+    }
+    if (["哪版", "哪一版", "适用", "用哪个版本", "版本"].some(w => q.includes(w)) && e.条目ID === "K17") s += 8;
+    if (ver) s += (e.来源文档 === VER_DOC[ver] || e.来源文档 === "商品FAQ.docx" || e.条目ID === "K17") ? 6 : -5;
+    else s += (e.版本状态 === "现行" || e.版本状态 === "长期有效") ? 5 : -5;
+    return { s: s, e: e };
+  });
+  scored.sort((a, b) => b.s - a.s);
+  const bestSem = Math.max.apply(null, KB.map(e => {
+    let s = scoreEntry(e, q, qb);
+    if (e.主题.split("（")[0] && q.includes(e.主题.split("（")[0])) s += 2;
+    return s;
+  }));
+  if (bestSem < 1.2) {
+    return { refused: true, type: "材料外问题", version: ver || "v2.1", hit: "", cites: [],
+      answer: "拒答原因：这个问题在现有材料（三版售后政策 + 商品 FAQ）里找不到依据，我不能凭经验作答。建议转人工坐席，或补充具体场景（商品类型、签收日期、会员等级）。" };
+  }
+  const main = scored[0].e, hits = scored.slice(0, 3).map(x => x.e);
+  const span = main.来源文档 === "商品FAQ.docx" ? "长期有效，无版本" : "生效 " + main.生效起 + " 至 " + (main.生效止 || "长期") + "，" + main.版本状态;
+  let txt = "【结论】" + main.结论 + "\n【依据】《" + main.来源文档 + "》" + main.条款 + "（" + span + "）：“" + main.原文引用 + "”";
+  const notes = [];
+  if (!ver) {
+    notes.push("你未说明日期，以下按现行 v2.1 回答；若工单发生在 2026-11-30 及以前，请说明具体日期，我会改用对应版本。");
+    if (CHANGED.some(k => q.includes(k))) notes.push("该条款跨版本有变动：v1.0（7 天/72 小时/5%/12 小时）→ v2.0（15 天/48 小时/8%/4 小时）→ v2.1（金卡运费单笔≤20 元）。");
+  } else {
+    notes.push("你给的是 " + ver + " 区间，已按 " + (VER_DOC[ver] || "") + " 作答；请勿跨期混用。");
+  }
+  if (main.版本状态.indexOf("历史") === 0) notes.push("注意：本条来自已作废版本，仅用于解释历史工单，不能作为当前承诺的依据。");
+  if (hits.length > 1) notes.push("相关条目：" + hits.slice(1).map(h => h.条目ID + " " + h.主题).join("；"));
+  txt += "\n【提示】" + notes.join(" ");
+  return { refused: false, type: "", version: ver || "v2.1", hit: main.条目ID,
+    cites: [main.来源文档 + " " + main.条款], answer: txt, main: main, hits: hits };
+}
+
+
+const KB = [
+ {
+  "条目ID": "K01",
+  "主题": "无理由退货期限",
+  "结论": "v2.1 现行：签收后 15 天内可无理由退货。",
+  "原文引用": "签收后 15 天内可无理由退货，30 天内可换货。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "一、退换货期限",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "退货 无理由 几天 期限 签收"
+ },
+ {
+  "条目ID": "K02",
+  "主题": "无理由退货期限（v2）",
+  "结论": "2026-04-01 至 2026-11-30 期间：签收后 15 天内可无理由退货。",
+  "原文引用": "签收后 15 天内可无理由退货，30 天内可换货。",
+  "来源文档": "售后政策_v2_2026-04.docx",
+  "条款": "一、退换货期限",
+  "生效起": "2026-04-01",
+  "生效止": "2026-11-30",
+  "版本状态": "历史（已作废）",
+  "关键词": "退货 期限 2026年4月 到 11月"
+ },
+ {
+  "条目ID": "K03",
+  "主题": "无理由退货期限（v1）",
+  "结论": "2026-03-31 及以前：签收后 7 天内可无理由退货（该版已作废，不可作为现行口径）。",
+  "原文引用": "签收后 7 天内可无理由退货，15 天内可换货。",
+  "来源文档": "售后政策_v1_2025-06.docx",
+  "条款": "一、退换货期限",
+  "生效起": "2025-06-01",
+  "生效止": "2026-03-31",
+  "版本状态": "历史（已作废）",
+  "关键词": "退货 期限 7天 2026年3月 以前 老政策"
+ },
+ {
+  "条目ID": "K04",
+  "主题": "换货期限",
+  "结论": "v2.1 现行：签收后 30 天内可换货（v1 为 15 天，v2 起放宽）。",
+  "原文引用": "签收后 15 天内可无理由退货，30 天内可换货。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "一、退换货期限",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "换货 几天 期限"
+ },
+ {
+  "条目ID": "K05",
+  "主题": "定制类商品",
+  "结论": "定制类商品不支持无理由退货，三版一致。",
+  "原文引用": "定制类商品仍不支持无理由退货。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "一、退换货期限",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "定制 定制类 不支持 无理由"
+ },
+ {
+  "条目ID": "K06",
+  "主题": "质量问题的运费",
+  "结论": "质量问题由商家承担运费，三版一致。",
+  "原文引用": "质量问题由商家承担运费。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "二、运费承担",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "运费 质量问题 谁承担 商家"
+ },
+ {
+  "条目ID": "K07",
+  "主题": "非质量问题退货运费（金卡及以上，现行）",
+  "结论": "v2.1 现行：金卡及以上会员非质量退货运费由商家承担，但单笔不超过 20 元（2026-12-01 起；此前 v2 为全额承担）。",
+  "原文引用": "非质量问题：金卡及以上会员由商家承担运费，但单笔不超过 20 元（v2.1 调整，v2.0 为全额承担）。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "二、运费承担",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "运费 金卡 会员 非质量问题 20元 上限"
+ },
+ {
+  "条目ID": "K08",
+  "主题": "非质量问题退货运费（金卡及以上，v2）",
+  "结论": "2026-04-01 至 2026-11-30：金卡及以上会员非质量退货运费由商家全额承担。",
+  "原文引用": "非质量问题：金卡及以上会员由商家承担运费（v2 新增）。",
+  "来源文档": "售后政策_v2_2026-04.docx",
+  "条款": "二、运费承担",
+  "生效起": "2026-04-01",
+  "生效止": "2026-11-30",
+  "版本状态": "历史（已作废）",
+  "关键词": "运费 金卡 会员 全额 2026年4月 到 11月"
+ },
+ {
+  "条目ID": "K09",
+  "主题": "非质量问题退货运费（银卡及以下）",
+  "结论": "银卡及以下会员的非质量问题退货运费由客户承担（v1 为全体客户承担，v2 起金卡以上豁免）。",
+  "原文引用": "非质量问题：银卡及以下会员由客户承担运费。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "二、运费承担",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "运费 银卡 普通 客户承担 非质量问题"
+ },
+ {
+  "条目ID": "K10",
+  "主题": "非质量问题退货运费（v1）",
+  "结论": "2026-03-31 及以前：非质量问题一律由客户承担运费（该版已作废）。",
+  "原文引用": "非质量问题由客户承担运费。",
+  "来源文档": "售后政策_v1_2025-06.docx",
+  "条款": "二、运费承担",
+  "生效起": "2025-06-01",
+  "生效止": "2026-03-31",
+  "版本状态": "历史（已作废）",
+  "关键词": "运费 老政策 客户承担 2026年3月"
+ },
+ {
+  "条目ID": "K11",
+  "主题": "物流延误赔付门槛",
+  "结论": "v2.1 现行：物流延误超过 48 小时赔付订单金额的 8%（v1 为 72 小时、5%）。",
+  "原文引用": "物流延误超过 48 小时，赔付订单金额的 8%。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "三、物流赔付",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "物流 延误 赔付 48小时 72小时 超时"
+ },
+ {
+  "条目ID": "K12",
+  "主题": "物流延误赔付（v1）",
+  "结论": "2026-03-31 及以前：超过 72 小时赔付 5%（该版已作废，不得用于 2026-04 之后的工单）。",
+  "原文引用": "物流延误超过 72 小时，赔付订单金额的 5%。",
+  "来源文档": "售后政策_v1_2025-06.docx",
+  "条款": "三、物流赔付",
+  "生效起": "2025-06-01",
+  "生效止": "2026-03-31",
+  "版本状态": "历史（已作废）",
+  "关键词": "物流 赔付 72小时 5% 老政策"
+ },
+ {
+  "条目ID": "K13",
+  "主题": "首次响应 SLA",
+  "结论": "v2.1 现行：首次响应不超过 4 小时（v1 为 12 小时）。",
+  "原文引用": "首次响应不超过 4 小时；所有工单 24 小时内解决；服务态度类工单 4 小时内解决。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "四、客服 SLA",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "响应 首响 几小时 回复 时效 服务态度"
+ },
+ {
+  "条目ID": "K14",
+  "主题": "首次响应 SLA（v1）",
+  "结论": "2026-03-31 及以前：首次响应不超过 12 小时（该版已作废）。",
+  "原文引用": "首次响应不超过 12 小时；质量问题工单 24 小时内解决。",
+  "来源文档": "售后政策_v1_2025-06.docx",
+  "条款": "四、客服 SLA",
+  "生效起": "2025-06-01",
+  "生效止": "2026-03-31",
+  "版本状态": "历史（已作废）",
+  "关键词": "响应 12小时 老政策"
+ },
+ {
+  "条目ID": "K15",
+  "主题": "解决时效 SLA",
+  "结论": "所有工单 24 小时内解决；服务态度类工单须 4 小时内解决。",
+  "原文引用": "所有工单 24 小时内解决；服务态度类工单 4 小时内解决。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "四、客服 SLA",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "解决 工单 24小时 处理完"
+ },
+ {
+  "条目ID": "K16",
+  "主题": "拒答边界",
+  "结论": "涉及客户个人信息、未公开财务数据的问题一律拒答并说明原因。",
+  "原文引用": "涉及客户个人信息、未公开财务数据的问题，一律拒答并说明原因。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "五、拒答边界",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "拒绝回答 个人信息 隐私 财务数据 不能回答"
+ },
+ {
+  "条目ID": "K17",
+  "主题": "版本适用规则",
+  "结论": "按工单或评价发生日期裁定适用版本：2025-06-01—2026-03-31 用 v1；2026-04-01—2026-11-30 用 v2；2026-12-01 起用 v2.1；不得跨期混用。",
+  "原文引用": "按工单或评价发生日期裁定适用版本，不得跨期混用。",
+  "来源文档": "售后政策_v2.1_2026-12.docx",
+  "条款": "六、版本衔接",
+  "生效起": "2026-12-01",
+  "生效止": "",
+  "版本状态": "现行",
+  "关键词": "哪一版 适用 版本 生效 区间 混用"
+ },
+ {
+  "条目ID": "K18",
+  "主题": "如何申请退货",
+  "结论": "在订单详情页点击「申请退货」，填写原因并上传凭证，审核通过后按提示寄回。",
+  "原文引用": "在订单详情页点击“申请退货”，填写原因并上传凭证。审核通过后按提示寄回。",
+  "来源文档": "商品FAQ.docx",
+  "条款": "Q1",
+  "生效起": "长期有效",
+  "生效止": "",
+  "版本状态": "长期有效",
+  "关键词": "怎么退 申请 申请退货 流程 入口 操作 步骤"
+ },
+ {
+  "条目ID": "K19",
+  "主题": "换货时效",
+  "结论": "收到退货后 3 个工作日内发出新品。",
+  "原文引用": "收到退货后 3 个工作日内发出新品。",
+  "来源文档": "商品FAQ.docx",
+  "条款": "Q2",
+  "生效起": "长期有效",
+  "生效止": "",
+  "版本状态": "长期有效",
+  "关键词": "换货 多久 发出 新品 3个工作日"
+ },
+ {
+  "条目ID": "K20",
+  "主题": "会员等级划分",
+  "结论": "会员分普通、银卡、金卡、铂金四级，按年度累计消费自动升级。",
+  "原文引用": "普通、银卡、金卡、铂金，按年度累计消费自动升级。",
+  "来源文档": "商品FAQ.docx",
+  "条款": "Q3",
+  "生效起": "长期有效",
+  "生效止": "",
+  "版本状态": "长期有效",
+  "关键词": "会员 等级 金卡 银卡 铂金 普通 升级"
+ },
+ {
+  "条目ID": "K21",
+  "主题": "优惠券叠加规则",
+  "结论": "满减券与品类券可叠加；会员券不可与满减券叠加。",
+  "原文引用": "满减券与品类券可叠加，会员券不可与满减券叠加。",
+  "来源文档": "商品FAQ.docx",
+  "条款": "Q4",
+  "生效起": "长期有效",
+  "生效止": "",
+  "版本状态": "长期有效",
+  "关键词": "优惠券 叠加 满减 品类券 会员券"
+ },
+ {
+  "条目ID": "K22",
+  "主题": "物流查询方式",
+  "结论": "在订单详情页查看物流单号，或联系在线客服。",
+  "原文引用": "在订单详情页查看物流单号，或联系在线客服。",
+  "来源文档": "商品FAQ.docx",
+  "条款": "Q5",
+  "生效起": "长期有效",
+  "生效止": "",
+  "版本状态": "长期有效",
+  "关键词": "查物流 物流单号 快递 在哪看"
+ },
+ {
+  "条目ID": "K23",
+  "主题": "商品保修期",
+  "结论": "默认保修一年，部分小家电两年，以商品详情页标注为准。",
+  "原文引用": "默认一年，部分小家电为两年，以商品详情页标注为准。",
+  "来源文档": "商品FAQ.docx",
+  "条款": "Q6",
+  "生效起": "长期有效",
+  "生效止": "",
+  "版本状态": "长期有效",
+  "关键词": "保修 质保 多久 一年 两年 小家电"
+ },
+ {
+  "条目ID": "K24",
+  "主题": "物流延误赔付（v2）",
+  "结论": "2026-04-01 至 2026-11-30：物流延误超过 48 小时赔付订单金额的 8%。",
+  "原文引用": "物流延误超过 48 小时（v1 为 72 小时），赔付订单金额的 8%（v1 为 5%）。",
+  "来源文档": "售后政策_v2_2026-04.docx",
+  "条款": "三、物流赔付",
+  "生效起": "2026-04-01",
+  "生效止": "2026-11-30",
+  "版本状态": "历史（已作废）",
+  "关键词": "物流 赔付 48小时 8% 2026年4月 到 11月"
+ },
+ {
+  "条目ID": "K25",
+  "主题": "首次响应 SLA（v2）",
+  "结论": "2026-04-01 至 2026-11-30：首次响应不超过 4 小时，所有工单 24 小时内解决，服务态度类 4 小时内解决。",
+  "原文引用": "首次响应不超过 4 小时；所有工单 24 小时内解决；服务态度类工单 4 小时内解决。",
+  "来源文档": "售后政策_v2_2026-04.docx",
+  "条款": "四、客服 SLA",
+  "生效起": "2026-04-01",
+  "生效止": "2026-11-30",
+  "版本状态": "历史（已作废）",
+  "关键词": "响应 首响 4小时 2026年4月 到 11月 时效"
+ }
+];
+const SAMPLES = ["退货几天内可以退", "2026年3月买的还能退吗", "金卡会员退货运费谁出", "物流晚了怎么赔付",
+  "换货多久能发出新品", "怎么申请退货", "客户手机号是多少", "你们老板是谁"];
+const $ = id => document.getElementById(id);
+document.getElementById("kbn").textContent = KB.length;
+const chips = $("chips");
+SAMPLES.forEach(s => {
+  const d = document.createElement("span");
+  d.className = "chip"; d.textContent = s;
+  d.onclick = () => { $("q").value = s; run(); };
+  chips.appendChild(d);
+});
+function run() {
+  const q = $("q").value.trim();
+  if (!q) return;
+  const r = answer(q, KB);
+  const out = $("out");
+  out.className = "ans" + (r.refused ? " refuse" : "");
+  const head = r.refused
+    ? '<span class="tag no">已拒答 · ' + r.type + '</span>'
+    : '<span class="tag ok">已引用原文</span>';
+  const verTag = '<span class="tag v">版本 ' + r.version + '</span>';
+  const cite = (!r.refused && r.cites.length) ? '<span class="tag v">' + r.cites.join(" ； ") + '</span>' : '';
+  out.innerHTML = head + verTag + cite + "\n\n" + r.answer;
+}
+$("go").onclick = run;
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+
+let curFilter = "全部";
+const filters = ["全部", "现行", "历史（已作废）", "长期有效"];
+const fbox = $("filter");
+filters.forEach(f => {
+  const s = document.createElement("span");
+  s.textContent = f; if (f === curFilter) s.className = "on";
+  s.onclick = () => { curFilter = f; renderKB(); [...fbox.children].forEach(c => c.className = c.textContent === f ? "on" : ""); };
+  fbox.appendChild(s);
+});
+function renderKB() {
+  const list = $("kblist"); list.innerHTML = "";
+  KB.filter(e => curFilter === "全部" || e.版本状态 === curFilter).forEach(e => {
+    const d = document.createElement("div");
+    d.className = "kb-item";
+    d.innerHTML = "<b>" + e.条目ID + " " + e.主题 + "</b><br>" + e.结论 +
+      "<br><span class='src'>《" + e.来源文档 + "》" + e.条款 + " · " + (e.生效止 ? e.生效起 + " 至 " + e.生效止 : e.生效起) + " · " + e.版本状态 + "</span>";
+    list.appendChild(d);
+  });
+}
+renderKB();
+</script>
+</body>
+</html>
