@@ -24,6 +24,7 @@ TOC_JSON = sys.argv[2] if len(sys.argv) > 2 else None
 NAME, SID, ADVISOR = "韩晓妍", "202471007", "孙智广"
 BODY_FONT, HEAD_FONT = "宋体", "黑体"
 TITLE = "题目H：电商客服智能体与差评归因助手"
+LOGO = os.path.join(ROOT, "04_报告", "素材", "校名.png")
 
 
 def set_font(run, name=BODY_FONT, size=12, bold=False, color=None):
@@ -201,90 +202,116 @@ def build_toc(doc, entries):
 
 
 def cover(doc):
+    """封面：按学院模板（校名标识 + 学年 + 大作业名称 + 五项信息 + 评分标准表）"""
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(30)
-    r = p.add_run("大连财经学院")
-    set_font(r, HEAD_FONT, 34, bold=True, color=(0xC0, 0x00, 0x00))
+    pf = p.paragraph_format
+    pf.space_before = Pt(4)
+    pf.space_after = Pt(0)
+    pf.line_spacing = 1.0
+    p.add_run().add_picture(LOGO, width=Cm(8.4))
 
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    p.paragraph_format.space_before = Pt(4)
-    r = p.add_run("DALIAN  UNIVERSITY  OF  FINANCE  AND  ECONOMICS")
-    set_font(r, "Times New Roman", 8.5, color=(0xC0, 0x00, 0x00))
-
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(26)
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pf = p.paragraph_format
+    pf.space_before = Pt(21)
+    pf.line_spacing = 1.0
     r = p.add_run("2026— 2027 学年（1）学期")
-    set_font(r, HEAD_FONT, 16)
+    set_font(r, BODY_FONT, 16)
 
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(26)
     p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    pf = p.paragraph_format
+    pf.space_before = Pt(19)
+    pf.line_spacing = 1.0
     r = p.add_run("大作业名称：")
-    set_font(r, HEAD_FONT, 14)
+    set_font(r, BODY_FONT, 15, bold=True)
     r = p.add_run(TITLE)
-    set_font(r, HEAD_FONT, 14, bold=True)
+    set_font(r, BODY_FONT, 15, bold=True)
 
-    items = [("姓　　名", NAME), ("年　　级", "24 级"), ("专业班级", "24 级电商（商务智能方向）班"),
-             ("学　　号", SID), ("指导教师", ADVISOR)]
-    for k, v in items:
+    items = [("姓　　名", NAME, True), ("年　　级", "24 级", False),
+             ("专业班级", "24 级电商（商务智能方向）班", False),
+             ("学　　号", SID, True), ("指导教师", ADVISOR, True)]
+    for k, v, ul in items:
         p = doc.add_paragraph()
-        p.paragraph_format.space_before = Pt(14)
-        p.paragraph_format.left_indent = Cm(4.2)
+        pf = p.paragraph_format
+        pf.space_before = Pt(11)
+        pf.first_line_indent = Cm(4.3)
+        pf.line_spacing = 1.0
         r = p.add_run(k + "：")
-        set_font(r, HEAD_FONT, 13)
-        r = p.add_run(v)
-        set_font(r, HEAD_FONT, 13)
-        r.font.underline = True
+        set_font(r, BODY_FONT, 14)
+        txt = v
+        if ul:
+            # 补下划线长度：全角字计 1、半角计 0.5，统一补到 7 个单位
+            unit = sum(1 if ord(ch) > 127 else 0.5 for ch in v)
+            pad = max(7 - unit, 0)
+            txt = v + "　" * int(pad) + (" " if pad % 1 else "")
+        r = p.add_run(txt)
+        set_font(r, BODY_FONT, 14)
+        r.font.underline = ul
 
     p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(30)
-    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
-    r = p.add_run("评 分 标 准")
-    set_font(r, HEAD_FONT, 11, bold=True)
+    p.paragraph_format.space_before = Pt(22)
+    p.paragraph_format.line_spacing = 1.0
 
-    rows = [
-        ("过程", "人工基准", "15", ""),
-        ("过程", "口径决策与版本裁定", "15", ""),
-        ("过程", "AI 纠错与变更响应", "25", ""),
-        ("成果", "问答助手可运行、可引用、会拒答", "20", ""),
-        ("成果", "分析深度与洞察证伪", "15", ""),
-        ("成果", "报告与表达", "10", ""),
-    ]
+    widths = [5.0, 3.0, 2.6, 2.2]
     t = doc.add_table(rows=1, cols=4)
     t.style = "Table Grid"
     t.alignment = WD_TABLE_ALIGNMENT.CENTER
-    for i, h in enumerate(["类别", "评分项目", "分值", "得分"]):
+    t.autofit = False
+    for i, h in enumerate(["评分标准", "各项标准满分", "学生得分", "总分"]):
         c = t.rows[0].cells[i]
+        c.width = Cm(widths[i])
         c.text = ""
         p = c.paragraphs[0]
         p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.line_spacing = 1.0
         r = p.add_run(h)
-        set_font(r, HEAD_FONT, 9.5, bold=True)
-        shade(c, "F2F2F2")
-    for cat, item, score, _ in rows:
+        set_font(r, HEAD_FONT, 10.5, bold=True)
+    rows = [("数据/文档预处理", "15"), ("规则/口径设计", "15"), ("应用实现与调优", "25"),
+            ("评测与分析", "20"), ("报告结构与表达", "15"), ("创新性与业务价值", "10")]
+    for item, score in rows:
         cells = t.add_row().cells
-        for i, v in enumerate([cat, item, score, ""]):
+        for i, v in enumerate([item, score, "", ""]):
+            cells[i].width = Cm(widths[i])
             cells[i].text = ""
             p = cells[i].paragraphs[0]
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+            p.paragraph_format.space_before = Pt(3)
+            p.paragraph_format.space_after = Pt(3)
+            p.paragraph_format.line_spacing = 1.0
             r = p.add_run(v)
-            set_font(r, BODY_FONT, 9.5)
-    t.columns[0].width = Cm(2.2)
-    t.columns[1].width = Cm(8.2)
-    t.columns[2].width = Cm(2.2)
-    t.columns[3].width = Cm(2.2)
+            set_font(r, BODY_FONT, 10.5)
+    # 备注行
+    cells = t.add_row().cells
+    for i in range(4):
+        cells[i].width = Cm(widths[i])
+        cells[i].text = ""
+    for i, v in [(0, "备注"), (1, "如有大段抄袭\n或雷同文章均\n为不合格"), (2, "如有大段抄袭\n或雷同文章均\n为不合格")]:
+        p = cells[i].paragraphs[0]
+        p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+        p.paragraph_format.space_before = Pt(2)
+        p.paragraph_format.space_after = Pt(2)
+        p.paragraph_format.line_spacing = 1.0
+        r = p.add_run(v)
+        set_font(r, BODY_FONT, 9 if i else 10.5)
+    # 总分列纵向合并（表头—备注行）
+    t.cell(0, 3).merge(t.cell(len(t.rows) - 1, 3))
+    t.columns[0].width = Cm(widths[0])
+    for i, w in enumerate(widths):
+        t.columns[i].width = Cm(w)
+    fix_table_layout(t, widths)
+
     p = doc.add_paragraph()
     p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-    p.paragraph_format.left_indent = Cm(3.2)
-    r = p.add_run("总分：__________　　　备注：如有大段抄袭或雷同文章均为不合格")
-    set_font(r, BODY_FONT, 9.5)
-    p = doc.add_paragraph()
-    p.paragraph_format.space_before = Pt(6)
-    r = p.add_run("注:评分标准和各项标准满分仅供教师参考")
-    set_font(r, BODY_FONT, 8.5)
+    pf = p.paragraph_format
+    pf.space_before = Pt(6)
+    pf.line_spacing = 1.0
+    r = p.add_run("注:评分标准 和各项标准满分仅供教师参考")
+    set_font(r, BODY_FONT, 9)
+
 
 
 def body(doc):
