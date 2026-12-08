@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 OUT = os.path.join(ROOT, "02_分析", "中间结果", "charts")
 
 SNIPS = [
-    ("图7_代码_读取与清洗.png", "01_load_clean.py", [
+    ("图1_代码_读取与清洗.png", "01_load_clean.py", [
         '# 韩晓妍 202471007  题目H  读取与清洗（DataFrame 均来自 01_load_clean.py）',
         'tk = pd.read_csv("01_数据/90_原始数据/tickets.csv", encoding="utf-8-sig")',
         'rv = pd.read_csv("01_数据/90_原始数据/reviews.csv", encoding="utf-8-sig")',
@@ -27,24 +27,7 @@ SNIPS = [
         '# 3) 空文本不删，单列标记，归因时归"信息不足"，不进六类分母',
         'rv["text_status"] = rv["text"].isna().map({True: "empty", False: "text"})',
     ]),
-    ("图8_代码_反讽与归因.png", "02_attribution.py", [
-        '# 韩晓妍 202471007  题目H  反讽识别与六类归因（02_attribution.py）',
-        'POS   = ["真是太好了", "真棒", "真贴心", "真及时", "真精美"]',
-        'NEG   = ["裂", "坏", "碎", "划痕", "才收到", "才回", "等了"]',
-        'RULES = [("包装破损", ["包装", "外箱"]),   ("产品质量", ["裂", "故障"]),',
-        '         ("物流时效", ["等了", "发货"]),   ("客服响应", ["客服", "回复"]),',
-        '         ("描述与规格", ["描述", "尺码"]), ("售后流程", ["换货", "退款"])]',
-        '',
-        'def is_irony(t):                    # 正话反说：字面正向词 + 同句负向结果',
-        '    return any(p in t for p in POS) and any(n in t for n in NEG)',
-        '',
-        'def classify(t, star):',
-        '    if not t.strip(): return "信息不足"        # 空文本单列，不进分母',
-        '    body = t.split("，", 1)[1] if is_irony(t) and "，" in t else t',
-        '    for cat, kws in RULES:            # 列表顺序即优先级',
-        '        if any(k in body for k in kws): return cat',
-    ]),
-    ("图9_代码_助手拒答与版本.png", "助手核心.js", [
+    ("图2_代码_助手拒答与版本.png", "助手核心.js", [
         '// 韩晓妍 202471007  题目H  助手：先判边界、再定版本、最后检索（助手核心.js）',
         'const PII_REGEX = [/1[3-9]\\d{9}/, /\\d{17}[\\dXx]/, /[\\w.-]+@[\\w.-]+\\.\\w+/];',
         'const REFUSE_PII = ["手机号", "身份证", "住址", "收货人", "客户信息", "发给我"];',

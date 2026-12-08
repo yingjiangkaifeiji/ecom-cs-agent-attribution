@@ -12,7 +12,7 @@ import numpy as np
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MID = os.path.join(ROOT, "02_分析", "中间结果")
-OUT = os.path.join(MID, "charts")
+OUT = os.path.join(MID, "charts", "初版")   # 初版图留档；报告用图由 13_charts_v2.py 生成
 os.makedirs(OUT, exist_ok=True)
 
 for f in ["/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
