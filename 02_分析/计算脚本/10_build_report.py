@@ -443,7 +443,8 @@ def appendix(doc):
     caption(doc, "表A1  交付包结构")
 
     heading(doc, "附录 B  复现方式", 1)
-    para(doc, "环境：Python 3.12，pandas、matplotlib、python-docx、openpyxl；无需 GPU、无需联网。按顺序执行以下命令（在项目根目录）：", first_indent=False)
+    para(doc, "环境：Python 3.12（pandas、matplotlib、python-docx、openpyxl），无需 GPU、无需联网。按顺序执行以下命令（在项目根目录）：",
+         first_indent=False, align=WD_ALIGN_PARAGRAPH.LEFT)
     for cmd in ["python 01_数据/清洗脚本/01_load_clean.py",
                 "python 02_分析/计算脚本/02_attribution.py",
                 "python 02_分析/计算脚本/02b_verify.py",
@@ -462,18 +463,27 @@ def appendix(doc):
         p.paragraph_format.line_spacing = 1.0
         r = p.add_run(cmd)
         set_font(r, "Consolas", 9)
-    para(doc, "看板与助手：直接用浏览器打开 03_应用/客服助手.html，输入问题或点示例标签即可；知识库条目可在右侧按版本筛选。", first_indent=False)
+    para(doc, "看板与助手：直接用浏览器打开 03_应用/客服助手.html，输入问题或点示例标签即可；知识库条目可在右侧按版本筛选。",
+         first_indent=False, align=WD_ALIGN_PARAGRAPH.LEFT)
 
+    doc.add_page_break()
     heading(doc, "附录 C  关键代码片段", 1)
     para(doc, "反讽识别与归因（02_attribution.py 摘录）：", first_indent=False)
-    for line in ["def is_irony(text):",
-                 "    return any(p in text for p in POS_WORDS) and any(n in text for n in NEG_MARK)",
+    for line in ["def is_irony(t):",
+                 "    pos = any(p in t for p in POS)",
+                 "    neg = any(n in t for n in NEG)",
+                 "    return pos and neg",
                  "",
-                 "def classify(text, star):",
-                 "    if not text.strip(): return '信息不足', '', ''",
-                 "    body = text.split('，', 1)[1] if is_irony(text) and '，' in text else text",
-                 "    for cat, kws in RULES:            # 顺序即优先级",
-                 "        if any(k in body for k in kws): return cat, ..."]:
+                 "def classify(t, star):",
+                 "    if not t.strip():",
+                 "        return '信息不足', '', ''",
+                 "    if is_irony(t) and '，' in t:",
+                 "        body = t.split('，', 1)[1]",
+                 "    else:",
+                 "        body = t",
+                 "    for cat, kws in RULES:      # 顺序即优先级",
+                 "        if any(k in body for k in kws):",
+                 "            return cat, ..."]:
         p = doc.add_paragraph()
         p.paragraph_format.left_indent = Cm(0.8)
         p.paragraph_format.space_after = Pt(0)
@@ -483,9 +493,11 @@ def appendix(doc):
     para(doc, "版本裁定与拒答（kb_engine.py 摘录）：", first_indent=False)
     for line in ["def parse_version(q):",
                  "    m = re.search(r'(20\\d{2})[-/年](\\d{1,2})', q)",
-                 "    if m: return VER_RANGE_BY_MONTH(m)      # 2026-03→v1.0 2026-05→v2.0 2026-12→v2.1",
-                 "    if any(k in q for k in ['以前','旧政策','作废']): return 'v1.0'",
-                 "    return None                              # 未给日期 → 现行 v2.1 + 跨版本提示",
+                 "    if m:",
+                 "        return VER_RANGE_BY_MONTH(m)   # 03→v1.0 05→v2.0 12→v2.1",
+                 "    if any(k in q for k in ['以前', '旧政策', '作废']):",
+                 "        return 'v1.0'",
+                 "    return None        # 未给日期 → 现行 v2.1，并提示跨版本差异",
                  "",
                  "def refuse_reason(q):",
                  "    if PII_REGEX or PII_WORDS: return '个人信息'",
